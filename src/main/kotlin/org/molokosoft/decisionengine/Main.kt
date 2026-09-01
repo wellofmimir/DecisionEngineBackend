@@ -182,7 +182,7 @@ fun main() {
             }
 
             register(RateLimitName("articles")) {
-                val limit = 10
+                val limit = 24
 
                 rateLimiter(
                     limit = limit,

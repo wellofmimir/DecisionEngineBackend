@@ -4,7 +4,9 @@ import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.molokosoft.decisionengine.database.tables.apikeys.ApiKey
 import org.molokosoft.decisionengine.database.tables.apikeys.ApiKeys
+import org.molokosoft.decisionengine.database.tables.purchases.PurchaseEntry
 import org.molokosoft.decisionengine.database.tables.purchases.Purchases
+import org.molokosoft.decisionengine.database.tables.subscriptionRenewals.ProcessedSubscriptionRenewals
 import org.molokosoft.decisionengine.database.tables.users.User
 import org.molokosoft.decisionengine.database.tables.users.Users
 
@@ -64,7 +66,53 @@ class UserRepository {
         return null
     }
 
-    private fun decrementSubscriptionUsages(apiKeyHash: String): Boolean {
+    fun hasProcessedRenewal(orderId: String): Boolean = transaction {
+        ProcessedSubscriptionRenewals
+            .selectAll()
+            .where {
+                ProcessedSubscriptionRenewals.orderId eq orderId
+            }
+            .count() > 0
+    }
+
+    fun processSubscriptionExpired(apiKey: ApiKey): Boolean = transaction {
+        val updatedRows =
+            ApiKeys
+                .update(
+                    where = {
+                        ApiKeys.apiKeyHash eq apiKey.apiKeyHash
+                    }
+                ) {
+                    with(SqlExpressionBuilder) {
+                        it[subscriptionsUsages] = 0
+                    }
+                }
+
+        return@transaction updatedRows == 1
+    }
+
+    @OptIn(ExperimentalTime::class)
+    fun processSubscriptionRenewal(apiKey: ApiKey, orderId: String, usages: Int): Boolean = transaction {
+        val inserted =
+            ProcessedSubscriptionRenewals
+                .insertIgnore {
+                    it[ProcessedSubscriptionRenewals.orderId] = orderId
+                    it[apiKeyId] = apiKey.id
+                    it[processedAt] = Clock.System.now().toEpochMilliseconds()
+                }
+
+        if (inserted.insertedCount == 0)
+            return@transaction false
+
+        addSubscriptionUsages(
+            usages = usages,
+            apiKeyHash = apiKey.apiKeyHash
+        )
+
+        return@transaction true
+    }
+
+    private fun decrementSubscriptionUsages(apiKeyHash: String): Boolean = transaction {
         val updatedRows =
             ApiKeys
                 .update(
@@ -77,10 +125,10 @@ class UserRepository {
                   }
               }
 
-        return updatedRows == 1
+        return@transaction updatedRows == 1
     }
 
-    private fun decrementConsumableUsages(apiKeyHash: String): Boolean {
+    private fun decrementConsumableUsages(apiKeyHash: String): Boolean = transaction {
         val updatedRows =
             ApiKeys
                 .update(
@@ -93,13 +141,10 @@ class UserRepository {
                     }
                 }
 
-        return updatedRows == 1
+        return@transaction updatedRows == 1
     }
 
-    fun addSubscriptionUsages(
-        usages: Int,
-        apiKeyHash: String
-    ) {
+    fun addSubscriptionUsages(usages: Int, apiKeyHash: String) = transaction {
         ApiKeys
             .update(
                 where = {
@@ -107,15 +152,12 @@ class UserRepository {
                 }
             ) {
                 with (SqlExpressionBuilder) {
-                    it[subscriptionsUsages] = subscriptionsUsages + usages
+                    it[subscriptionsUsages] = usages
                 }
             }
     }
 
-    fun addConsumableUsages(
-        usages: Int,
-        apiKeyHash: String
-    ) {
+    fun addConsumableUsages(usages: Int, apiKeyHash: String) = transaction {
         ApiKeys
             .update(
                 where = {
@@ -166,26 +208,31 @@ class UserRepository {
 
     @OptIn(ExperimentalTime::class)
     fun insertApiKey(apiKeyHash: String, purchaseToken: String, expiresAt: Long?) = transaction {
-        ApiKeys.insert {
+
+        val existingPurchase = Purchases
+            .selectAll()
+            .where {
+                Purchases.purchaseToken eq purchaseToken
+            }
+            .singleOrNull()
+
+        if (existingPurchase != null)
+            return@transaction existingPurchase[Purchases.apiKeyId]
+
+        val apiKeyId = ApiKeys.insert {
             it[ApiKeys.apiKeyHash] = apiKeyHash
             it[ApiKeys.subscriptionsUsages] = 0
             it[ApiKeys.consumableUsages] = 0
             it[ApiKeys.isActive] = false
             it[ApiKeys.expiresAt] = expiresAt
-        }
-
-        val apiKeyId =
-            ApiKeys
-                .selectAll()
-                .where {
-                    ApiKeys.apiKeyHash eq apiKeyHash
-                }
-                .single()[ApiKeys.id]
+        } get ApiKeys.id
 
         Purchases.insert {
             it[Purchases.purchaseToken] = purchaseToken
             it[Purchases.apiKeyId] = apiKeyId
         }
+
+        return@transaction apiKeyId
     }
 
     fun activateApiKey(apiKeyHash: String) = transaction {
@@ -204,6 +251,29 @@ class UserRepository {
                 it[Purchases.purchaseToken] = purchaseToken
                 it[Purchases.apiKeyId] = apiKeyId
             }
+    }
+
+    fun findApiKeyByPurchaseToken(purchaseToken: String): ApiKey? = transaction {
+        val purchaseEntry =
+            Purchases
+                .selectAll()
+                .where {
+                    Purchases.purchaseToken eq purchaseToken
+                }
+                .singleOrNull()?.toPurchaseEntry()
+
+        if (purchaseEntry == null)
+            return@transaction null
+
+        val apiKey =
+            ApiKeys
+                .selectAll()
+                .where {
+                    ApiKeys.id eq purchaseEntry.apiKeyId
+                }
+                .firstOrNull()?.toApiKey()
+
+        return@transaction apiKey
     }
 
     fun deactivateApiKey(apiKeyHash: String) = transaction {
@@ -238,5 +308,11 @@ class UserRepository {
         subscriptionUsages = this[ApiKeys.subscriptionsUsages],
         consumableUsages = this[ApiKeys.consumableUsages],
         isActive = this[ApiKeys.isActive]
+    )
+
+    private fun ResultRow.toPurchaseEntry() = PurchaseEntry(
+        id = this[Purchases.id],
+        purchaseToken = this[Purchases.purchaseToken],
+        apiKeyId = this[Purchases.apiKeyId]
     )
 }

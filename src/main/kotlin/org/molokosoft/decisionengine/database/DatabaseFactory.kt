@@ -5,6 +5,7 @@ import org.jetbrains.exposed.sql.transactions.transaction
 import org.molokosoft.decisionengine.database.tables.apikeys.ApiKeys
 import org.molokosoft.decisionengine.database.tables.articles.DailyArticles
 import org.molokosoft.decisionengine.database.tables.purchases.Purchases
+import org.molokosoft.decisionengine.database.tables.subscriptionRenewals.ProcessedSubscriptionRenewals
 import org.molokosoft.decisionengine.database.tables.users.Users
 
 object DatabaseFactory {
@@ -25,6 +26,7 @@ object DatabaseFactory {
             SchemaUtils.create(ApiKeys)
             SchemaUtils.create(DailyArticles)
             SchemaUtils.create(Purchases)
+            SchemaUtils.create(ProcessedSubscriptionRenewals)
         }
     }
 }

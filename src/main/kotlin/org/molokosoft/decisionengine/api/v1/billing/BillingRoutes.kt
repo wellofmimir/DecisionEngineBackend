@@ -243,11 +243,6 @@ fun Route.billingRoutes(
                                 return@post
                             }
 
-                            userRepository.addConsumableUsages(
-                                usages = product.usageLimit,
-                                apiKeyHash = existingApiKey.apiKeyHash
-                            )
-
                             val consumeSuccessful =
                                 googlePlayService.consumeProduct(
                                     packageName = PACKAGE_NAME_DECISIONENGINE,
@@ -269,6 +264,11 @@ fun Route.billingRoutes(
 
                                 return@post
                             }
+
+                            userRepository.addConsumableUsages(
+                                usages = product.usageLimit,
+                                apiKeyHash = existingApiKey.apiKeyHash
+                            )
 
                             userRepository.insertPurchaseToken(
                                 request.purchaseToken,
@@ -376,6 +376,7 @@ fun Route.billingRoutes(
                 val json =
                     Json {
                         ignoreUnknownKeys = true
+                        prettyPrint = true
                     }
 
                 val notification =
@@ -420,6 +421,48 @@ fun Route.billingRoutes(
 
                 println("Google Play subscription: ")
                 println(subscription)
+
+                when (subscriptionNotification.notificationType) {
+                    2 -> { //SUBSCRIPTION_RENEWED
+                        val latestOrderId =
+                            subscription.latestOrderId
+
+                        if (latestOrderId == null) {
+                            println("Subscription has no latestOrderId.")
+                            call.respond(HttpStatusCode.OK)
+                            return@post
+                        }
+
+                        if (userRepository.hasProcessedRenewal(latestOrderId)) {
+                            println("Renewal already processed: $latestOrderId")
+                            return@post call.respond(HttpStatusCode.OK)
+                        }
+
+                        val apiKeyEntry =
+                            userRepository.findApiKeyByPurchaseToken(purchaseToken)
+
+                        if (apiKeyEntry == null) {
+                            println("No API-Key was found to the given Purchase-Token.")
+                            call.respond(HttpStatusCode.OK)
+                            return@post
+                        }
+
+                        userRepository.processSubscriptionRenewal(apiKeyEntry, latestOrderId, Product.WEEKLY_SUBSCRIPTION.usageLimit)
+                    }
+
+                    13 -> { //SUBSCRIPTION_EXPIRED
+                        val apiKeyEntry =
+                            userRepository.findApiKeyByPurchaseToken(purchaseToken)
+
+                        if (apiKeyEntry == null) {
+                            println("No API-Key was found to the given Purchase-Token.")
+                            call.respond(HttpStatusCode.OK)
+                            return@post
+                        }
+
+                        userRepository.processSubscriptionExpired(apiKeyEntry)
+                    }
+                }
 
                 call.respond(HttpStatusCode.OK)
             }
