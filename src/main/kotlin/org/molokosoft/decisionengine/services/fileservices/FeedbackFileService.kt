@@ -10,7 +10,8 @@ class FeedbackFileService(
     fun saveFeedback(
         feedback: String
     ) {
-        val directory = File(feedbackFilesPath)
+        val directory =
+            File(feedbackFilesPath)
 
         require(directory.exists() || directory.mkdirs()) {
             "Directory could not be created: ${directory.absolutePath}"
@@ -22,7 +23,9 @@ class FeedbackFileService(
             .replace("-", "")
             .take(10)
 
-        val feedbackFile = File(directory, "$id.txt")
+        val feedbackFile =
+            File(directory, "$id.txt")
+
         feedbackFile.writeText(feedback)
     }
 }

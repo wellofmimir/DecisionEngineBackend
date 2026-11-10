@@ -2,8 +2,8 @@ package org.molokosoft.decisionengine.services.criteria
 
 import org.molokosoft.decisionengine.ai.v1.clients.AiClient
 import org.molokosoft.decisionengine.ai.v1.prompts.PromptBuilder
-import org.molokosoft.decisionengine.api.v1.criteria.model.dto.CriterionSuggestion
-import org.molokosoft.decisionengine.api.v1.criteria.model.requests.CriteriaSuggestionRequest
+import org.molokosoft.decisionengine.routes.api.v1.criteria.model.dto.CriterionSuggestion
+import org.molokosoft.decisionengine.routes.api.v1.criteria.model.requests.CriteriaSuggestionRequest
 
 class CriteriaService(
     private val aiClient: AiClient,

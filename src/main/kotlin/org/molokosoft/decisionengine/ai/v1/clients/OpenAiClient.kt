@@ -10,11 +10,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONObject
-import org.molokosoft.decisionengine.api.v1.articles.model.dto.DailyArticle
-import org.molokosoft.decisionengine.api.v1.criteria.model.dto.CriterionSuggestion
-import org.molokosoft.decisionengine.api.v1.decision.model.dto.DecisionAnalysisResult
-import org.molokosoft.decisionengine.api.v1.decision.model.dto.SafetyClassification
-import org.molokosoft.decisionengine.api.v1.security.model.dto.PromptReconnaissanceResult
+import org.molokosoft.decisionengine.routes.api.v1.articles.model.dto.DailyArticle
+import org.molokosoft.decisionengine.routes.api.v1.criteria.model.dto.CriterionSuggestion
+import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.DecisionAnalysisResult
+import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.SafetyClassification
+import org.molokosoft.decisionengine.routes.api.v1.security.model.dto.PromptReconnaissanceResult
 
 class OpenAiClient(
     private val client: OkHttpClient

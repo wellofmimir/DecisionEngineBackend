@@ -1,10 +1,10 @@
 package org.molokosoft.decisionengine.ai.v1.clients
 
-import org.molokosoft.decisionengine.api.v1.articles.model.dto.DailyArticle
-import org.molokosoft.decisionengine.api.v1.criteria.model.dto.CriterionSuggestion
-import org.molokosoft.decisionengine.api.v1.decision.model.dto.DecisionAnalysisResult
-import org.molokosoft.decisionengine.api.v1.decision.model.dto.SafetyClassification
-import org.molokosoft.decisionengine.api.v1.security.model.dto.PromptReconnaissanceResult
+import org.molokosoft.decisionengine.routes.api.v1.articles.model.dto.DailyArticle
+import org.molokosoft.decisionengine.routes.api.v1.criteria.model.dto.CriterionSuggestion
+import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.DecisionAnalysisResult
+import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.SafetyClassification
+import org.molokosoft.decisionengine.routes.api.v1.security.model.dto.PromptReconnaissanceResult
 
 interface AiClient {
     suspend fun analyze(systemPrompt: String, prompt: String): DecisionAnalysisResult?

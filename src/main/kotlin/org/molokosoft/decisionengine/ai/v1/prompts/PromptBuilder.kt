@@ -1,9 +1,9 @@
 package org.molokosoft.decisionengine.ai.v1.prompts
 
-import org.molokosoft.decisionengine.api.v1.criteria.model.requests.CriteriaSuggestionRequest
-import org.molokosoft.decisionengine.api.v1.decision.model.requests.DecisionAnalysisRequest
-import org.molokosoft.decisionengine.api.v1.decision.model.requests.SafetyClassificationRequest
-import org.molokosoft.decisionengine.api.v1.security.model.requests.PromptReconnaissanceRequest
+import org.molokosoft.decisionengine.routes.api.v1.criteria.model.requests.CriteriaSuggestionRequest
+import org.molokosoft.decisionengine.routes.api.v1.decision.model.requests.DecisionAnalysisRequest
+import org.molokosoft.decisionengine.routes.api.v1.decision.model.requests.SafetyClassificationRequest
+import org.molokosoft.decisionengine.routes.api.v1.security.model.requests.PromptReconnaissanceRequest
 
 interface PromptBuilder {
     val systemPromptDecisionAnalysis: String

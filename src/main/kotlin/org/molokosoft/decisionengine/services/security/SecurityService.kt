@@ -2,8 +2,8 @@ package org.molokosoft.decisionengine.services.security
 
 import org.molokosoft.decisionengine.ai.v1.clients.AiClient
 import org.molokosoft.decisionengine.ai.v1.prompts.PromptBuilder
-import org.molokosoft.decisionengine.api.v1.security.model.dto.PromptReconnaissanceResult
-import org.molokosoft.decisionengine.api.v1.security.model.requests.PromptReconnaissanceRequest
+import org.molokosoft.decisionengine.routes.api.v1.security.model.dto.PromptReconnaissanceResult
+import org.molokosoft.decisionengine.routes.api.v1.security.model.requests.PromptReconnaissanceRequest
 
 class SecurityService(
     private val aiClient: AiClient,

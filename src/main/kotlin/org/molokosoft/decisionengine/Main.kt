@@ -6,43 +6,56 @@ import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.serialization.kotlinx.json.*
-import io.ktor.server.plugins.contentnegotiation.*
-import io.ktor.server.plugins.ratelimit.*
-import io.ktor.server.plugins.statuspages.*
+
 import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
 import io.ktor.server.routing.route
-import io.ktor.server.plugins.calllogging.*
+
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.bearer
+
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.uri
-import org.molokosoft.decisionengine.api.v1.articles.articleRoutes
+import io.ktor.server.request.receiveText
+import io.ktor.server.request.contentType
+
+import io.ktor.server.plugins.doublereceive.*
+import io.ktor.server.plugins.origin
+import io.ktor.server.plugins.calllogging.*
+import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.plugins.ratelimit.*
+import io.ktor.server.plugins.statuspages.*
+
 import com.auth0.jwk.JwkProvider
 import com.auth0.jwk.JwkProviderBuilder
+
 import io.ktor.server.auth.jwt.JWTPrincipal
+
 import java.net.URL
 import java.util.concurrent.TimeUnit
-import kotlinx.serialization.json.Json
+import java.time.ZonedDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 import org.slf4j.event.Level
 
-import org.molokosoft.decisionengine.api.v1.decision.decisionRoutes
-import org.molokosoft.decisionengine.api.v1.email.emailRoutes
-import org.molokosoft.decisionengine.api.v1.health.getHealth
-import org.molokosoft.decisionengine.api.v1.model.ApiError
-import org.molokosoft.decisionengine.api.v1.model.ApiResponse
-import org.molokosoft.decisionengine.api.v1.criteria.criteriaRoutes
-import org.molokosoft.decisionengine.api.v1.quote.quoteRoutes
+import org.molokosoft.decisionengine.routes.api.v1.articles.articleRoutes
+import org.molokosoft.decisionengine.routes.api.v1.decision.decisionRoutes
+import org.molokosoft.decisionengine.routes.api.v1.email.emailRoutes
+import org.molokosoft.decisionengine.routes.health.getHealth
+import org.molokosoft.decisionengine.routes.model.ApiError
+import org.molokosoft.decisionengine.routes.model.ApiResponse
+import org.molokosoft.decisionengine.routes.api.v1.criteria.criteriaRoutes
+import org.molokosoft.decisionengine.routes.api.v1.quote.quoteRoutes
 import org.molokosoft.decisionengine.database.DatabaseFactory
 import org.molokosoft.decisionengine.exceptions.BadRequestException
 import org.molokosoft.decisionengine.jobs.EndOfTrialMailJob
 import org.molokosoft.decisionengine.scheduler.Scheduler
 import org.molokosoft.decisionengine.services.Services
-import org.molokosoft.decisionengine.api.v1.billing.billingRoutes
-import org.molokosoft.decisionengine.api.v1.feedback.feedbackRoutes
-import org.molokosoft.decisionengine.api.v1.security.securityRoutes
+import org.molokosoft.decisionengine.routes.api.v1.billing.billingRoutes
+import org.molokosoft.decisionengine.routes.api.v1.feedback.feedbackRoutes
+import org.molokosoft.decisionengine.routes.api.v1.security.securityRoutes
 import org.molokosoft.decisionengine.authentication.ApiKeyHasher
 import org.molokosoft.decisionengine.authentication.AuthenticationNames
 import org.molokosoft.decisionengine.authentication.principals.ApiKeyPrincipal
@@ -53,6 +66,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.runBlocking
 
 fun main() {
     embeddedServer(Netty, 45003) {
@@ -302,15 +317,78 @@ fun main() {
             }
         }
 
+        install(DoubleReceive)
+
         install(CallLogging) {
             level = Level.INFO
 
-            format { call ->
-                val status = call.response.status()?.value ?: 0
+            val MAX_LOG_BODY_LENGTH = 8_000
 
-                "${call.request.httpMethod.value} " +
-                "${call.request.uri} " +
-                "status=$status"
+            val logDateFormatter =
+                DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+            val logTimeFormatter =
+                DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
+
+            val sensitiveHeaders = setOf(
+                "authorization",
+                "cookie",
+                "set-cookie",
+                "x-api-key"
+            )
+
+            format { call ->
+                val now = ZonedDateTime.now(ZoneId.of("Europe/Berlin"))
+
+                val date = now.format(logDateFormatter)
+                val time = now.format(logTimeFormatter)
+
+                val status = call.response.status()?.value ?: 0
+                val clientIp = call.request.origin.remoteHost
+                val method = call.request.httpMethod.value
+                val uri = call.request.uri
+
+                val payload = runBlocking {
+                    call.receiveText()
+                }.ifBlank { "(empty)" }
+
+                """
+                ================================================================================
+                HTTP REQUEST
+                ================================================================================
+                Date       : $date
+                Time       : $time
+                Client IP  : $clientIp
+                Method     : $method
+                Endpoint   : $uri
+                Status     : $status
+            
+                --------------------------------------------------------------------------------
+                REQUEST HEADERS
+                --------------------------------------------------------------------------------
+                ${call.request.headers.entries().joinToString("\n") { (key, values) ->
+                                val value = if (key.lowercase() in sensitiveHeaders) {
+                                    "[REDACTED]"
+                                } else {
+                                    values.joinToString(", ")
+                                }
+            
+                                "$key: $value"
+                            }}
+            
+                --------------------------------------------------------------------------------
+                QUERY PARAMETERS
+                --------------------------------------------------------------------------------
+                ${call.request.queryParameters.entries().joinToString("\n") { (key, values) ->
+                                "$key: ${values.joinToString(", ")}"
+                            }.ifBlank { "(none)" }}
+            
+                --------------------------------------------------------------------------------
+                REQUEST PAYLOAD
+                --------------------------------------------------------------------------------
+                $payload
+                ================================================================================
+                """.trimIndent()
             }
         }
 
@@ -383,9 +461,8 @@ fun main() {
         )
 
         routing {
-            getHealth()
-
             route("/api/v1/") {
+                getHealth()
 
                 decisionRoutes(
                     services.decisionService,

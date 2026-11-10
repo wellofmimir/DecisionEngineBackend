@@ -6,8 +6,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.molokosoft.decisionengine.api.v1.billing.model.dto.ProductPurchase
-import org.molokosoft.decisionengine.api.v1.billing.model.dto.SubscriptionPurchaseV2
+import org.molokosoft.decisionengine.routes.api.v1.billing.model.dto.ProductPurchase
+import org.molokosoft.decisionengine.routes.api.v1.billing.model.dto.SubscriptionPurchaseV2
 import java.io.FileInputStream
 
 class GooglePlayService(
