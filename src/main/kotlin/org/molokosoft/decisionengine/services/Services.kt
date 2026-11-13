@@ -14,6 +14,7 @@ import org.molokosoft.decisionengine.services.email.clients.EMailClient
 import org.molokosoft.decisionengine.services.fileservices.FeedbackFileService
 import org.molokosoft.decisionengine.services.fileservices.PkiValidationFileService
 import org.molokosoft.decisionengine.services.fileservices.QuoteFileService
+import org.molokosoft.decisionengine.services.quiz.QuizService
 import org.molokosoft.decisionengine.services.security.SecurityService
 
 class Services {
@@ -28,6 +29,8 @@ class Services {
     val criteriaService = CriteriaService(aiClient, promptBuilder)
     val securityService = SecurityService(aiClient, promptBuilder)
     val articlesService = ArticlesService(aiClient, promptBuilder)
+    val quizService  = QuizService(aiClient, promptBuilder)
+
     val eMailService = EMailService(userRepository, eMailClient)
 
     val feedbackFileService = FeedbackFileService()

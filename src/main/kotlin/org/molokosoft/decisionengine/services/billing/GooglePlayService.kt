@@ -13,7 +13,6 @@ import java.io.FileInputStream
 class GooglePlayService(
     private val httpClient: OkHttpClient
 ) {
-
     private val json = Json {
         ignoreUnknownKeys = true
     }
@@ -30,6 +29,7 @@ class GooglePlayService(
                     "https://www.googleapis.com/auth/androidpublisher"
                 )
             )
+
 
     fun getAccessToken(): String {
         credentials.refreshIfExpired()

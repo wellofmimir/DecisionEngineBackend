@@ -68,6 +68,8 @@ import kotlin.time.Duration.Companion.seconds
 
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.runBlocking
+import org.molokosoft.decisionengine.routes.api.v1.quiz.quizRoutes
+import java.io.File
 
 fun main() {
     embeddedServer(Netty, 45003) {
@@ -155,6 +157,22 @@ fun main() {
         }
 
         install(RateLimit) {
+            register(RateLimitName("quiz")) {
+                val limit = 2
+
+                rateLimiter(
+                    limit = limit,
+                    refillPeriod = 60.seconds
+                )
+
+                modifyResponse { call, state ->
+                    call.response.headers.append(
+                        "X-RateLimit-Limit",
+                        "$limit"
+                    )
+                }
+            }
+
             register(RateLimitName("promptReconnaissance")) {
                 val limit = 20
 
@@ -455,10 +473,10 @@ fun main() {
             EndOfTrialMailJob(services.userRepository, services.eMailService)
         )
 
-        scheduler.every(
-            24.hours,
-            DailyArticleJob(services.articlesRepository, services.articlesService)
-        )
+//        scheduler.every(
+//            24.hours,
+//            DailyArticleJob(services.articlesRepository, services.articlesService)
+//        )
 
         routing {
             route("/api/v1/") {
@@ -480,6 +498,7 @@ fun main() {
                 quoteRoutes(services.quoteFileService)
                 criteriaRoutes(services.criteriaService)
                 securityRoutes(services.securityService)
+                quizRoutes(services.quizService)
             }
         }
 

@@ -5,6 +5,7 @@ import org.molokosoft.decisionengine.routes.api.v1.criteria.model.dto.CriterionS
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.DecisionAnalysisResult
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.SafetyClassification
 import org.molokosoft.decisionengine.routes.api.v1.security.model.dto.PromptReconnaissanceResult
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizResult
 
 interface AiClient {
     suspend fun analyze(systemPrompt: String, prompt: String): DecisionAnalysisResult?
@@ -12,4 +13,5 @@ interface AiClient {
     suspend fun dailyArticle(systemPrompt: String, prompt: String): DailyArticle?
     suspend fun safetyClassification(systemPrompt: String, prompt: String): SafetyClassification?
     suspend fun promptReconnaissance(systemPrompt: String, prompt: String): PromptReconnaissanceResult?
+    suspend fun generateQuiz(systemPrompt: String, prompt: String): QuizResult?
 }

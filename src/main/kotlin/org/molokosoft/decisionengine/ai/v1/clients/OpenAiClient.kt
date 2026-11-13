@@ -14,6 +14,8 @@ import org.molokosoft.decisionengine.routes.api.v1.articles.model.dto.DailyArtic
 import org.molokosoft.decisionengine.routes.api.v1.criteria.model.dto.CriterionSuggestion
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.DecisionAnalysisResult
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.SafetyClassification
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizJsonSchema
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizResult
 import org.molokosoft.decisionengine.routes.api.v1.security.model.dto.PromptReconnaissanceResult
 
 class OpenAiClient(
@@ -25,7 +27,9 @@ class OpenAiClient(
          prompt: String,
          temperature: Double,
          model: String,
+         responseFormat: JSONObject? = null
     ): RequestBody {
+
         val mediaType = "application/json; charset=utf-8".toMediaType()
 
         val systemPrompt = JSONObject().apply {
@@ -48,54 +52,101 @@ class OpenAiClient(
             put("messages", promptsArray)
             put("temperature", temperature)
 
+            responseFormat?.let {
+                put("response_format", it)
+            }
+
         }.toString().toRequestBody(mediaType)
 
         return jsonRequestBody
     }
 
+    private fun createStructuredOutputFormat(
+        name: String,
+        schema: JSONObject
+    ): JSONObject {
+
+        return JSONObject().apply {
+            put("type", "json_schema")
+
+            put("json_schema", JSONObject().apply {
+                put("name", name)
+                put("strict", true)
+                put("schema", schema)
+            })
+        }
+    }
+
+
     private suspend fun requestOpenAi(
         systemPrompt: String,
         prompt: String,
         temperature: Double,
-        model: String
+        model: String,
+        responseFormat: JSONObject? = null
     ): String? = withContext(Dispatchers.IO) {
 
-        val requestBody =
-            createOpenAiRequestBody(
-                systemPrompt = systemPrompt,
-                prompt = prompt,
-                temperature = temperature,
-                model = model
-            )
+        val requestBody = createOpenAiRequestBody(
+            systemPrompt = systemPrompt,
+            prompt = prompt,
+            temperature = temperature,
+            model = model,
+            responseFormat = responseFormat
+        )
 
         val request = Request.Builder()
             .url("https://api.openai.com/v1/chat/completions")
             .addHeader("Content-Type", "application/json")
-            .addHeader("Authorization", System.getenv("OPENAI_KEY"))
+            .addHeader(
+                "Authorization",
+                System.getenv("OPENAI_KEY")
+            )
             .post(requestBody)
             .build()
 
         try {
             client.newCall(request).execute().use { response ->
 
-                val responseBody = response.body?.string() ?: ""
+                val responseBody =
+                    response.body?.string() ?: ""
 
-                if (!response.isSuccessful)
+                if (!response.isSuccessful) {
                     return@withContext null
+                }
 
-                val responseJson = JSONObject(responseBody)
+                val responseJson =
+                    JSONObject(responseBody)
 
-                return@withContext responseJson
+                val message = responseJson
                     .getJSONArray("choices")
                     .getJSONObject(0)
                     .getJSONObject("message")
-                    .getString("content")
+
+                if (message.has("refusal") &&
+                    !message.isNull("refusal")
+                ) {
+                    return@withContext null
+                }
+
+                val choice = responseJson
+                    .getJSONArray("choices")
+                    .getJSONObject(0)
+
+                if (choice.optString("finish_reason") != "stop") {
+                    return@withContext null
+                }
+
+                val content = message.optString("content")
+                println("OpenAI Response: $content")
+                return@withContext content.takeIf { it.isNotBlank() }
             }
 
         } catch (e: Exception) {
+            e.printStackTrace()
             return@withContext null
         }
     }
+
 
     override suspend fun analyze(systemPrompt: String, prompt: String): DecisionAnalysisResult? {
 
@@ -184,6 +235,37 @@ class OpenAiClient(
 
         return try {
             Json.decodeFromString<PromptReconnaissanceResult>(content)
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    override suspend fun generateQuiz(systemPrompt: String, prompt: String): QuizResult? {
+
+        val responseFormat = createStructuredOutputFormat(
+            name = "quiz_result",
+            schema = QuizJsonSchema.schema
+        )
+
+        val content =
+            requestOpenAi(
+                systemPrompt = systemPrompt,
+                prompt = prompt,
+                temperature = 1.0,
+                model = "gpt-5.6",
+                responseFormat = responseFormat
+            ) ?: return null
+
+        return try {
+            val quizJson = Json {
+                ignoreUnknownKeys = true
+                isLenient = false
+                explicitNulls = false
+            }
+
+            quizJson.decodeFromString<QuizResult>(content)
 
         } catch (e: Exception) {
             e.printStackTrace()
