@@ -16,6 +16,9 @@ import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.DecisionAn
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.dto.SafetyClassification
 import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizJsonSchema
 import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizResult
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizTextEvaluation
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizTextEvaluationJsonSchema
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.dto.QuizTextEvaluationResult
 import org.molokosoft.decisionengine.routes.api.v1.security.model.dto.PromptReconnaissanceResult
 
 class OpenAiClient(
@@ -253,8 +256,8 @@ class OpenAiClient(
             requestOpenAi(
                 systemPrompt = systemPrompt,
                 prompt = prompt,
-                temperature = 1.0,
-                model = "gpt-5.6",
+                temperature = 0.2,
+                model = "gpt-5.4",
                 responseFormat = responseFormat
             ) ?: return null
 
@@ -266,6 +269,37 @@ class OpenAiClient(
             }
 
             quizJson.decodeFromString<QuizResult>(content)
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    override suspend fun evaluateQuizText(systemPrompt: String, prompt: String): QuizTextEvaluationResult? {
+
+        val responseFormat = createStructuredOutputFormat(
+            name = "quiz_text_evaluation",
+            schema = QuizTextEvaluationJsonSchema.schema
+        )
+
+        val content =
+            requestOpenAi(
+                systemPrompt = systemPrompt,
+                prompt = prompt,
+                temperature = 0.2,
+                model = "gpt-5.4-mini",
+                responseFormat = responseFormat
+            ) ?: return null
+
+        return try {
+            val quizJson = Json {
+                ignoreUnknownKeys = true
+                isLenient = false
+                explicitNulls = false
+            }
+
+            quizJson.decodeFromString<QuizTextEvaluationResult>(content)
 
         } catch (e: Exception) {
             e.printStackTrace()

@@ -4,6 +4,7 @@ import org.molokosoft.decisionengine.routes.api.v1.criteria.model.requests.Crite
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.requests.DecisionAnalysisRequest
 import org.molokosoft.decisionengine.routes.api.v1.decision.model.requests.SafetyClassificationRequest
 import org.molokosoft.decisionengine.routes.api.v1.quiz.model.requests.QuizRequest
+import org.molokosoft.decisionengine.routes.api.v1.quiz.model.requests.QuizTextEvaluationRequest
 import org.molokosoft.decisionengine.routes.api.v1.security.model.requests.PromptReconnaissanceRequest
 
 interface PromptBuilder {
@@ -13,6 +14,7 @@ interface PromptBuilder {
     val systemPromptSafetyClassification: String
     val systemPromptPromptReconnaissance: String
     val systemPromptQuizGenerator: String
+    val systemPromptQuizTextEvaluation: String
 
     fun buildAnalysisPrompt(request: DecisionAnalysisRequest): String
     fun buildCriteriaPrompt(request: CriteriaSuggestionRequest): String
@@ -20,4 +22,5 @@ interface PromptBuilder {
     fun buildDailyArticlePrompt(topic: String): String
     fun buildPromptReconnaissancePrompt(request: PromptReconnaissanceRequest): String
     fun buildQuizGeneratorPrompt(request: QuizRequest): String
+    fun buildQuizTextEvaluationPrompt(request: QuizTextEvaluationRequest): String
 }
